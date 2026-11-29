@@ -59,6 +59,13 @@ export function severityFromRoll(total) {
  * @param {Actor} actor
  * @returns {"normal"|"kh"|"kl"}
  */
+/** @param {unknown} value */
+function storedLevel(value) {
+  if (value == null || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.floor(n) : null;
+}
+
 export function getActorDiceMode(actor) {
   const mode = actor?.getFlag?.(MODULE_ID, FLAG_DICE_MODE) || "normal";
   return mode in DICE_MODES ? mode : "normal";
@@ -71,8 +78,10 @@ export function getActorDiceMode(actor) {
  * @param {string} options.sourceLabel
  * @param {Item} [options.item]
  * @param {string} [options.mode]
+ * @param {number|null} [options.spellLevel]
+ * @param {number|null} [options.casterLevel]
  */
-export async function rollSurgeChance({ actor, chance, sourceLabel, item = null, mode = "manual" }) {
+export async function rollSurgeChance({ actor, chance, sourceLabel, item = null, mode = "manual", spellLevel = null, casterLevel = null }) {
   if (!isSurgeEnabled()) {
     ui.notifications.warn(game.i18n.localize("CFUTIL.Surge.Disabled"));
     return null;
@@ -167,10 +176,15 @@ export async function rollSurgeChance({ actor, chance, sourceLabel, item = null,
         avoidDC: dc,
         chanceTotal: chanceRoll.total,
         severity: severity?.id ?? null,
+        severityLabel: severity?.label ?? null,
         severityTotal: severityRoll?.total ?? null,
+        spellLevel: storedLevel(spellLevel),
+        casterLevel: storedLevel(casterLevel),
+        source: sourceLabel,
         diceMode,
         mode,
         itemUuid: item?.uuid ?? null,
+        itemName: item?.name ?? null,
       },
     },
   });
@@ -233,7 +247,7 @@ export async function rollManualSpellSurge(actor) {
 
   const chance = chanceFromSpellLevel(level, actor);
   const sourceLabel = game.i18n.format("CFUTIL.Surge.SourceManualSpell", { level, chance });
-  return rollSurgeChance({ actor, chance, sourceLabel, mode: "manual-spell" });
+  return rollSurgeChance({ actor, chance, sourceLabel, mode: "manual-spell", spellLevel: level, casterLevel: null });
 }
 
 /**
@@ -260,6 +274,8 @@ export async function rollManualSphereSurge(actor) {
     chance,
     sourceLabel,
     mode: "manual-sphere",
+    spellLevel: null,
+    casterLevel: cl,
   });
 }
 

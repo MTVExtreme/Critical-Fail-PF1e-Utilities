@@ -5,6 +5,7 @@ const FLUSH_DELAY_MS = 1500;
 /** Oldest records are dropped beyond these per-actor limits. */
 const MAX_D20_PER_ACTOR = 25000;
 const MAX_DMG_PER_ACTOR = 10000;
+const MAX_LOG_PER_ACTOR = 15000;
 
 /** @type {RollRecord[]} */
 const pending = [];
@@ -45,6 +46,11 @@ export function normalizeStore(raw) {
       dmg: Array.isArray(entry.dmg)
         ? entry.dmg.filter((r) => Array.isArray(r) && Number.isFinite(r[0]) && Number.isFinite(r[1])).map((r) => [r[0], r[1], r[2] ? 1 : 0])
         : [],
+      log: Array.isArray(entry.log)
+        ? entry.log
+          .filter((r) => Array.isArray(r) && Number.isFinite(r[0]) && Number.isFinite(Number(r[2])))
+          .map((r) => [r[0], Number(r[1]) || 0, Number(r[2]) || 0, typeof r[3] === "string" ? r[3] : ""])
+        : [],
     };
   }
   return data;
@@ -61,12 +67,15 @@ export function getStoreData() {
  * @param {RollRecord} record
  */
 export function applyRecord(data, record) {
-  const entry = (data.actors[record.actorId] ??= { name: "", d20: [], dmg: [] });
+  const entry = (data.actors[record.actorId] ??= { name: "", d20: [], dmg: [], log: [] });
   if (record.name) entry.name = record.name;
+  entry.log ??= [];
   for (const face of record.d20 ?? []) entry.d20.push([record.ts, face]);
   for (const hit of record.dmg ?? []) entry.dmg.push([record.ts, hit.amount, hit.heal ? 1 : 0]);
+  for (const item of record.log ?? []) entry.log.push([item.ts || record.ts, item.kind, item.value, String(item.label || "").slice(0, 60)]);
   if (entry.d20.length > MAX_D20_PER_ACTOR) entry.d20.splice(0, entry.d20.length - MAX_D20_PER_ACTOR);
   if (entry.dmg.length > MAX_DMG_PER_ACTOR) entry.dmg.splice(0, entry.dmg.length - MAX_DMG_PER_ACTOR);
+  if (entry.log.length > MAX_LOG_PER_ACTOR) entry.log.splice(0, entry.log.length - MAX_LOG_PER_ACTOR);
 }
 
 /**

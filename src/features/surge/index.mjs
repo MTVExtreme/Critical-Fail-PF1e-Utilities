@@ -1,6 +1,7 @@
 import { registerSurgeChanges, getSurgeModifiers } from "./changes.mjs";
 import { registerSurgeHooks } from "./hooks.mjs";
 import { registerSurgeSheetUI } from "./sheet.mjs";
+import { registerSurgeAIButton } from "./ai.mjs";
 import { MODULE_ID } from "../../constants.mjs";
 import { getSurgeConfig, registerSurgeConfigSetting, severityRanges } from "./config.mjs";
 import { SurgeConfigApp } from "./settings-app.mjs";
@@ -30,7 +31,9 @@ export function pf1PostInit() {
   registerSurgeSheetUI();
 }
 
-export function setup() {}
+export function setup() {
+  registerSurgeAIButton();
+}
 
 export function ready() {}
 

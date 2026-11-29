@@ -6,6 +6,13 @@ This is the Foundry V13 line (0.x). The Foundry V14 line (14.x) is on the `main`
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-29
+
+- Added **Combat Turn Times**: a **Turn Times** button in the Combat Tracker opens a window showing how long each combat turn took, by character (or by the GM running NPCs). It lists who takes the longest (turns, average, total, longest, number of combats), an average-turn chart, each person's turns, and past combats. Turns after a wild magic surge are tracked separately, with the time after a surge by severity, spell level, and caster level, and a filter for surge or non-surge turns. A combat's times are saved when its encounter is deleted. Remove a combat to drop a mock fight or social turn order from the counts, or clear the whole history.
+- Roll Stats: click a character to see every recorded roll, newest first, with when, kind (d20, damage, healing, or total), roll, and result.
+- Fixed Max Shield bonuses from items being saved into an actor's shield and then added again, when the shield was edited on the sheet or changed in play. Only the stored base value is written now.
+- Surge cards that rolled a surge have a **Generate with AI** button when the Critical Fail AI module (`critical-fail-ai`) is active. It opens that module's Surge Generator with the spell name, level type (Spell Level, or Caster Level for spheres), level, and rolled severity filled in. You pick Caster Positive or Negative there. The button shows for GMs and the card's owner, and is hidden when the AI module is missing or turned off.
+
 ## [0.5.0] - 2026-11-17
 
 - Added **Shield Regeneration** and **Shield Fast Healing** to actors whose shield is shown: they restore shield points at the start of the creature's turn in combat, like PF1 regeneration and fast healing do for hit points. Regeneration can list damage types that stop it (for example `5/acid, fire`). Both are also Change targets under Health.

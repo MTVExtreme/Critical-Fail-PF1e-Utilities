@@ -1,0 +1,211 @@
+<div class="cf-rs-root">
+<section class="cf-rs-filters">
+  <label>
+    <span>{{labels.timeframe}}</span>
+    <select data-filter="preset">
+      {{#each presets as |preset|}}
+        <option value="{{preset.value}}" {{#if preset.selected}}selected{{/if}}>{{preset.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+  <label>
+    <span>{{labels.from}}</span>
+    <input type="date" data-filter="from" value="{{filter.from}}" {{#unless customEnabled}}disabled{{/unless}}>
+  </label>
+  <label>
+    <span>{{labels.to}}</span>
+    <input type="date" data-filter="to" value="{{filter.to}}" {{#unless customEnabled}}disabled{{/unless}}>
+  </label>
+  <label>
+    <span>{{labels.date}}</span>
+    <input type="date" data-filter="date" value="{{filter.date}}">
+  </label>
+  <label>
+    <span>{{labels.surge}}</span>
+    <select data-filter="surge">
+      {{#each surgeFilters as |option|}}
+        <option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+  <label class="cf-rs-search">
+    <span>{{labels.search}}</span>
+    <input type="search" data-search value="{{search}}" placeholder="{{labels.searchPlaceholder}}" autocomplete="off">
+  </label>
+  <div class="cf-rs-actions">
+    <button type="button" data-action="refresh" data-tooltip="{{labels.refresh}}">
+      <i class="fa-solid fa-rotate" inert></i>
+    </button>
+    <button type="button" data-action="clear" data-tooltip="{{labels.clear}}">
+      <i class="fa-solid fa-trash" inert></i>
+    </button>
+  </div>
+</section>
+
+<p class="cf-rs-range">
+  <strong>{{rangeLabel}}</strong>
+  · {{labels.summary}}
+</p>
+
+<div class="cf-rs-scroll">
+  {{#if hasRows}}
+    <h3>{{labels.people}} <small>{{labels.click}}</small></h3>
+    <div class="cf-rs-table-wrap">
+      <table class="cf-rs-table">
+        <thead>
+          <tr>
+            {{#each columns as |col|}}
+              <th class="sortable {{#if col.active}}active{{/if}}" data-sort-key="{{col.key}}">
+                <span>{{col.label}}</span>{{#if col.active}}<i class="fa-solid {{#if col.desc}}fa-caret-down{{else}}fa-caret-up{{/if}}" inert></i>{{/if}}
+              </th>
+            {{/each}}
+          </tr>
+        </thead>
+        <tbody>
+          {{#each people as |row|}}
+            <tr class="cf-tt-person {{#if row.selected}}selected{{/if}}" data-person="{{row.key}}" data-search-name="{{row.searchName}}">
+              <td class="name">{{row.name}}</td>
+              <td>{{row.kindLabel}}</td>
+              <td>{{row.turns}}</td>
+              <td>{{row.surgeTurns}}</td>
+              <td>{{row.average}}</td>
+              <td>{{row.after}}</td>
+              <td>{{row.severity}}</td>
+              <td>{{row.spell}}</td>
+              <td>{{row.caster}}</td>
+              <td>{{row.longest}}</td>
+              <td>{{row.combatCount}}</td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+
+    {{#if severityRows.length}}
+      <h3>{{labels.severityHeader}}</h3>
+      <div class="cf-rs-table-wrap">
+        <table class="cf-rs-table">
+          <thead>
+            <tr>
+              <th>{{labels.severity}}</th>
+              <th>{{labels.turns}}</th>
+              <th>{{labels.after}}</th>
+              <th>{{labels.spell}}</th>
+              <th>{{labels.caster}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each severityRows as |row|}}
+              <tr>
+                <td class="name">{{row.label}}</td>
+                <td>{{row.turns}}</td>
+                <td>{{row.after}}</td>
+                <td>{{row.spell}}</td>
+                <td>{{row.caster}}</td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{/if}}
+
+    <section class="cf-rs-chart-section">
+      <h3>{{labels.chart}}</h3>
+      <div class="cf-tt-hbars">
+        {{#each chart as |bar|}}
+          <div class="cf-tt-hbar {{bar.cls}}" data-tooltip="{{bar.name}}: {{bar.label}}">
+            <span class="cf-tt-hbar-name">{{bar.name}}</span>
+            <div class="cf-tt-hbar-track"><div class="cf-tt-hbar-fill" style="width: {{bar.widthPct}}%"></div></div>
+            <span class="cf-tt-hbar-value">{{bar.label}}</span>
+          </div>
+        {{/each}}
+      </div>
+    </section>
+
+    {{#if selected}}
+      <section class="cf-tt-detail">
+        <h3>{{selected.name}} <small>{{selected.kindLabel}}</small></h3>
+        <div class="cf-rs-chart cf-tt-buckets">
+          {{#each selected.chart.bars as |bar|}}
+            <div class="cf-rs-col" data-tooltip="{{bar.tooltip}}">
+              <span class="cf-rs-count">{{bar.count}}</span>
+              <div class="cf-rs-track"><div class="cf-rs-bar" style="height: {{bar.heightPct}}%"></div></div>
+              <span class="cf-rs-face">{{bar.label}}</span>
+            </div>
+          {{/each}}
+        </div>
+        <div class="cf-rs-table-wrap">
+          <table class="cf-rs-table">
+            <thead>
+              <tr>
+                <th>{{labels.when}}</th>
+                <th>{{labels.scene}}</th>
+                <th>{{labels.round}}</th>
+                <th>{{labels.creature}}</th>
+                <th>{{labels.duration}}</th>
+                <th>{{labels.surge}}</th>
+                <th>{{labels.severity}}</th>
+                <th>{{labels.spell}}</th>
+                <th>{{labels.caster}}</th>
+                <th>{{labels.after}}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each selected.turns as |turn|}}
+                <tr>
+                  <td>{{turn.when}}</td>
+                  <td class="name">{{turn.scene}}</td>
+                  <td>{{turn.round}}</td>
+                  <td class="name">{{turn.name}}</td>
+                  <td>{{turn.duration}}</td>
+                  <td>{{#if turn.surged}}{{labels.surgeYes}}{{else}}—{{/if}}</td>
+                  <td>{{turn.severity}}</td>
+                  <td>{{turn.spell}}</td>
+                  <td>{{turn.caster}}</td>
+                  <td>{{turn.after}}</td>
+                </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {{/if}}
+
+    <h3>{{labels.combats}} <small>{{labels.removeHint}}</small></h3>
+    <div class="cf-rs-table-wrap">
+      <table class="cf-rs-table">
+        <thead>
+          <tr>
+            <th>{{labels.when}}</th>
+            <th>{{labels.scene}}</th>
+            <th>{{labels.who}}</th>
+            <th>{{labels.rounds}}</th>
+            <th>{{labels.turns}}</th>
+            <th>{{labels.duration}}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each combats as |combat|}}
+            <tr>
+              <td>{{combat.when}}</td>
+              <td class="name">{{combat.scene}}</td>
+              <td class="cf-tt-who">{{combat.who}}</td>
+              <td>{{combat.rounds}}</td>
+              <td>{{combat.turns}}</td>
+              <td>{{combat.duration}}</td>
+              <td>
+                <button type="button" class="cf-tt-remove" data-action="removeCombat" data-combat-id="{{combat.id}}" data-tooltip="{{../labels.remove}}">
+                  <i class="fa-solid fa-xmark" inert></i>
+                </button>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <p class="cf-rs-empty">{{labels.empty}}</p>
+  {{/if}}
+</div>
+</div>

@@ -40,12 +40,14 @@ export function registerPoolChanges() {
   Hooks.on("pf1PrepareDerivedActorData", finishPoolChanges);
 }
 
-/** Changes need a number to add to. */
+/** Changes need the stored base, not a maximum that already includes an item bonus. */
 function startPoolChanges(actor) {
   const shield = actor.flags?.[MODULE_ID]?.energyShield;
   if (!shield || typeof shield !== "object") return;
-  shield.fastHealing = Math.max(0, Math.floor(Number(shield.fastHealing) || 0));
-  shield.regeneration = Math.max(0, Math.floor(Number(shield.regeneration) || 0));
+  const saved = actor._source?.flags?.[MODULE_ID]?.energyShield || {};
+  shield.max = Math.max(0, Math.floor(Number(saved.max) || 0));
+  shield.fastHealing = Math.max(0, Math.floor(Number(saved.fastHealing) || 0));
+  shield.regeneration = Math.max(0, Math.floor(Number(saved.regeneration) || 0));
 }
 
 function finishPoolChanges(actor) {

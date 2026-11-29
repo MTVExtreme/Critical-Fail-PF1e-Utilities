@@ -119,8 +119,9 @@ export async function setShieldRegen(actor, patch) {
 }
 
 /**
- * Whole-shield writes copy the flag as prepared, which includes Shield Fast Healing and Shield
- * Regeneration added by Changes. Put the saved values back so a buff is not made permanent.
+ * Whole-shield writes copy the flag as prepared, which includes Max Shield, Shield Fast Healing,
+ * and Shield Regeneration added by Changes. Put the saved values back so a buff is not stored and
+ * then added again the next time the current shield changes.
  */
 export function keepSavedRegen(actor, update, options) {
   if (options?.cfShieldRegenEdit) return;
@@ -128,7 +129,7 @@ export function keepSavedRegen(actor, update, options) {
   if (!incoming || typeof incoming !== "object") return;
   const prepared = actor.flags?.[MODULE_ID]?.[FLAG] || {};
   const saved = actor._source?.flags?.[MODULE_ID]?.[FLAG] || {};
-  for (const key of ["fastHealing", "regeneration"]) {
+  for (const key of ["max", "fastHealing", "regeneration"]) {
     if (!(key in incoming)) continue;
     if (Number(incoming[key]) === Number(prepared[key]) && Number(prepared[key] || 0) !== Number(saved[key] || 0)) {
       incoming[key] = saved[key] ?? 0;

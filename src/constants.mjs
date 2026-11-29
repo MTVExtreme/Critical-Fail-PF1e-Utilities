@@ -32,6 +32,9 @@ export const LIFE_SPHERE_KEY = "life";
 /** World setting key holding recorded d20 / damage data for the Roll Stats tool. */
 export const ROLL_STATS_SETTING = "rollStatsData";
 
+/** World setting key holding finished combat turn times. */
+export const TURN_TIMES_SETTING = "combatTurnData";
+
 /** Skill ranks a skill sphere grants per talent spent in it (capped at Hit Dice). */
 export const GUILE_RANKS_PER_TALENT = 5;
 
