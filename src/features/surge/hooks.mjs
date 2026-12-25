@@ -15,8 +15,8 @@ import {
 const recentSurgeKeys = new Map();
 
 export function registerSurgeHooks() {
-  Hooks.on("pf1PostActionUse", onPostActionUse);
-  Hooks.on("pf1DisplayCard", onDisplayCard);
+  Hooks.on("pf1.action.finished", (use) => onPostActionUse(use, use.shared?.message ?? null));
+  Hooks.on("pf1.item.card.configure", onDisplayCard);
 }
 
 /**
@@ -46,6 +46,8 @@ async function onPostActionUse(actionUse, message) {
     chance: ctx.chance,
     sourceLabel: ctx.sourceLabel,
     mode: ctx.mode,
+    spellLevel: ctx.spellLevel,
+    casterLevel: ctx.casterLevel,
   });
 }
 
@@ -76,6 +78,8 @@ function onDisplayCard(item) {
       chance: ctx.chance,
       sourceLabel: ctx.sourceLabel,
       mode: "spell-card",
+      spellLevel: ctx.spellLevel,
+      casterLevel: ctx.casterLevel,
     });
   }, 300);
 }
@@ -128,6 +132,8 @@ export function resolveSurgeContext(item, actor, rollData = null) {
     return {
       chance,
       mode: "spell",
+      spellLevel: level,
+      casterLevel: null,
       sourceLabel: game.i18n.format("CFUTIL.Surge.SourceSpell", { level, chance }),
     };
   }
@@ -141,6 +147,8 @@ export function resolveSurgeContext(item, actor, rollData = null) {
     return {
       chance,
       mode: "sphere",
+      spellLevel: null,
+      casterLevel: cl,
       sourceLabel: game.i18n.format("CFUTIL.Surge.SourceSphere", {
         sphere: sphereLabel,
         cl,

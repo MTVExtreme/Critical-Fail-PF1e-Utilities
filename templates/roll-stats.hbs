@@ -58,7 +58,7 @@
       </div>
     </section>
 
-    <h3>{{localize "CFUTIL.RollStats.D20Header"}} <small>{{localize "CFUTIL.RollStats.SortHint"}}</small></h3>
+    <h3>{{localize "CFUTIL.RollStats.D20Header"}} <small>{{localize "CFUTIL.RollStats.ClickHint"}}</small></h3>
     <div class="cf-rs-table-wrap d20">
       <table class="cf-rs-table">
         <thead>
@@ -72,7 +72,7 @@
         </thead>
         <tbody>
           {{#each d20Rows as |row|}}
-            <tr data-search-name="{{row.searchName}}">
+            <tr class="cf-rs-pick {{#if row.selected}}selected{{/if}}" data-actor-id="{{row.actorId}}" data-search-name="{{row.searchName}}">
               <td class="name">
                 <div class="cf-rs-name">
                   <img src="{{row.img}}" alt="" loading="lazy">
@@ -121,7 +121,7 @@
         </thead>
         <tbody>
           {{#each damageRows as |row|}}
-            <tr data-search-name="{{row.searchName}}">
+            <tr class="cf-rs-pick {{#if row.selected}}selected{{/if}}" data-actor-id="{{row.actorId}}" data-search-name="{{row.searchName}}">
               <td class="name"><div class="cf-rs-name"><img src="{{row.img}}" alt="" loading="lazy"><span>{{row.name}}</span></div></td>
               <td>{{row.damage.count}}</td>
               <td>{{row.damage.total}}</td>
@@ -149,6 +149,44 @@
         </tfoot>
       </table>
     </div>
+
+    {{#if detail}}
+      <section class="cf-rs-detail">
+        <h3>{{localize "CFUTIL.RollStats.DetailHeader" name=detail.name}} <small>{{localize "CFUTIL.RollStats.DetailHint"}}</small></h3>
+        <div class="cf-rs-chart" style="--cf-expected: {{detail.chart.expectedPct}}%">
+          {{#each detail.chart.bars as |bar|}}
+            <div class="cf-rs-col {{bar.cls}}" data-tooltip="{{bar.tooltip}}">
+              <span class="cf-rs-count">{{bar.count}}</span>
+              <div class="cf-rs-track"><div class="cf-rs-bar" style="height: {{bar.heightPct}}%"></div></div>
+              <span class="cf-rs-face">{{bar.face}}</span>
+            </div>
+          {{/each}}
+        </div>
+        <div class="cf-rs-table-wrap cf-rs-roll-grid">
+          <table class="cf-rs-table">
+            <thead>
+              <tr>
+                <th>{{localize "CFUTIL.RollStats.When"}}</th>
+                <th>{{localize "CFUTIL.RollStats.Kind"}}</th>
+                <th>{{localize "CFUTIL.RollStats.Roll"}}</th>
+                <th>{{localize "CFUTIL.RollStats.Result"}}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each detail.rolls as |roll|}}
+                <tr>
+                  <td>{{roll.when}}</td>
+                  <td class="{{roll.kindCls}}">{{roll.kind}}</td>
+                  <td class="name">{{roll.label}}</td>
+                  <td>{{roll.value}}</td>
+                </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+        {{#if detail.extra}}<p class="cf-rs-chart-note">{{localize "CFUTIL.RollStats.DetailMore" count=detail.extra}}</p>{{/if}}
+      </section>
+    {{/if}}
 
     <section class="cf-rs-chart-section">
       <header>

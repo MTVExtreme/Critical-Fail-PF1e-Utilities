@@ -1,4 +1,4 @@
-import { MODULE_ID, ROLL_STATS_SETTING } from "./constants.mjs";
+import { MODULE_ID, ROLL_STATS_SETTING, TURN_TIMES_SETTING } from "./constants.mjs";
 
 export function registerSettings() {
   game.settings.register(MODULE_ID, "enableSurgeChance", {
@@ -63,6 +63,13 @@ export function registerSettings() {
     config: false,
     type: new foundry.data.fields.ObjectField(),
     default: { v: 1, actors: {} },
+  });
+
+  game.settings.register(MODULE_ID, TURN_TIMES_SETTING, {
+    scope: "world",
+    config: false,
+    type: new foundry.data.fields.ObjectField(),
+    default: { v: 1, combats: [] },
   });
 }
 

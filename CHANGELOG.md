@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+## [14.1.0] - 2026-12-25
+
+- Brings the Foundry V14 line level with the V13 line (0.5.1). For Foundry 14.371 and Pathfinder 1e 12.
+- Added **Combat Turn Times**: a **Turn Times** button in the Combat Tracker opens a window showing how long each combat turn took, by character (or by the GM running NPCs), with turns after a wild magic surge tracked separately. A combat's times are saved when its encounter is deleted.
+- Roll Stats: click a character to see every recorded roll, newest first. Take 10, Take 20, and manually entered d20 results are no longer counted.
+- Surge cards that rolled a surge have a **Generate with AI** button when the Critical Fail AI module (`critical-fail-ai`) is active. It opens that module's Surge Generator with the spell name, level type, level, and rolled severity filled in.
+- Fixed Max Shield bonuses from items being saved into an actor's shield and then added again.
+- Shield and burn cards in the Health Monitor log go to GMs and to players who can see that actor.
+- Uses the Pathfinder 1e 12 hook names (`pf1.init`, `pf1.action.*`, `pf1.damage.*`, `pf1.item.card.configure`) instead of the deprecated 11.x names.
+- The Astral Sphinx's Archive Injunction marks its area with a Region, because Foundry 14 has no Measured Templates.
+
+- Added **Shield Regeneration** and **Shield Fast Healing** to actors whose shield is shown: they restore shield points at the start of the creature's turn in combat, like PF1 regeneration and fast healing do for hit points. Regeneration can list damage types that stop it (for example `5/acid, fire`). Both are also Change targets under Health.
+- Added **Configure Surges** to the module settings: world-wide surge chance scaling (% per spell level, % per sphere CL), a named surge area with a chance multiplier and flat bonus, and an editable severity table (names, % chance of each band, add or remove bands). Surge cards show the active surge area.
+- Added damage min/max buttons to Pathfinder attack cards: set all damage, or one damage line, to the dice's minimum or maximum, with a Reset button. The change is saved on the chat message, so Apply Damage uses it. Setting: Damage min/max buttons.
+- The same buttons work on `/d`, `/damage`, `/h`, and `/heal` cards, for the whole roll or for each dice group in the roll breakdown.
+- Turned on the module socket channel, so Astral shield and burn changes now float over tokens for every connected player, not just the one who made the change.
+- Module compendiums are migrated to Pathfinder v14 again whenever their module version changes, so documents added from the V13 line (such as new monsters in Critical Fail Shared) get the v14 skill and spellcasting migration. Documents that are already migrated are skipped.
+
 ## [14.0.5] - 2026-10-20
 
 - Updated the module for Foundry V14 and the corresponding Pathfinder 1e changes.

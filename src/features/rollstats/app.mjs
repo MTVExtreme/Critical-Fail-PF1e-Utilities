@@ -84,12 +84,18 @@ export class RollStatsApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Name search; applied to rendered rows without re-rendering. */
   search = "";
 
+  /** Actor id whose individual rolls are open. */
+  selectedId = "";
+
   #settingHookId = null;
 
   /** @override */
   async _prepareContext(_options) {
     const range = rangeFromFilter(this.filter);
-    const rows = buildRows(getStoreData(), range);
+    const store = getStoreData();
+    const rows = buildRows(store, range);
+    for (const row of rows) row.selected = row.actorId === this.selectedId;
+    const selected = rows.find((row) => row.selected) ?? null;
 
     const best20 = leaders(rows, (row) => row.d20.max20In10);
     const best1 = leaders(rows, (row) => row.d20.max1In10);
@@ -125,6 +131,7 @@ export class RollStatsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         best1: { value: best1.value, names: best1.rows.map((row) => row.name).join(", ") },
       },
       chart: buildChart(chartRows),
+      detail: selected ? buildDetail(store, selected, range) : null,
       chartTitle:
         this.filter.chartActor === "all"
           ? game.i18n.localize("CFUTIL.RollStats.AllPCs")
@@ -148,6 +155,14 @@ export class RollStatsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       header.addEventListener("click", (event) => this.#onSort(event));
     }
 
+    for (const row of root.querySelectorAll("tr[data-actor-id]")) {
+      row.addEventListener("click", () => {
+        const id = row.dataset.actorId;
+        this.selectedId = this.selectedId === id ? "" : id;
+        this.render();
+      });
+    }
+
     const search = root.querySelector("[data-search]");
     if (search) {
       search.value = this.search;
@@ -157,6 +172,7 @@ export class RollStatsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
     this.#applySearch();
+    if (this.selectedId) root.querySelector(".cf-rs-detail")?.scrollIntoView({ block: "nearest" });
   }
 
   /** @override */
@@ -283,6 +299,7 @@ export function buildRows(store, range) {
       searchName: name.toLowerCase(),
       img: actor?.img ?? "icons/svg/mystery-man.svg",
       missing: !actor,
+      selected: false,
       d20: d20Stats,
       damage,
       healing,
@@ -378,10 +395,45 @@ export function buildTotals(rows) {
   };
 }
 
-/**
- * Bar chart data for faces 1–20.
- * @param {Array<{ d20: { counts: number[] } }>} rows
- */
+const ROLL_KINDS = ["D20", "Damage", "Healing", "Roll"];
+
+function buildDetail(store, row, range) {
+  const entry = store.actors[row.actorId] ?? {};
+  const rolls = [];
+  if (Array.isArray(entry.log) && entry.log.length) {
+    for (const rec of entry.log) {
+      if (!inRange(rec[0], range)) continue;
+      rolls.push(presentRoll(rec[0], rec[1], rec[2], rec[3]));
+    }
+  } else {
+    for (const [ts, face] of entry.d20 ?? []) {
+      if (inRange(ts, range)) rolls.push(presentRoll(ts, 0, face, "d20"));
+    }
+    for (const [ts, amount, heal] of entry.dmg ?? []) {
+      if (inRange(ts, range)) rolls.push(presentRoll(ts, heal ? 2 : 1, amount, heal ? "Healing" : "Damage"));
+    }
+  }
+  rolls.sort((a, b) => b.ts - a.ts);
+  const shown = rolls.slice(0, 400);
+  return {
+    name: row.name,
+    rolls: shown,
+    extra: Math.max(0, rolls.length - shown.length),
+    chart: buildChart([row]),
+  };
+}
+
+function presentRoll(ts, kind, value, label) {
+  const key = ROLL_KINDS[Number(kind)] || "Roll";
+  return {
+    when: new Date(ts).toLocaleString(),
+    kind: game.i18n.localize(`CFUTIL.RollStats.RollKind.${key}`),
+    kindCls: key.toLowerCase(),
+    label: label || "",
+    value,
+  };
+}
+
 function buildChart(rows) {
   const counts = sumCounts(rows.map((row) => row.d20.counts));
   const total = counts.reduce((sum, n) => sum + n, 0);

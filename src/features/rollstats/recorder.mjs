@@ -32,12 +32,14 @@ export function recordFromMessage(message) {
   if (!actor || !TRACKED_ACTOR_TYPES.has(actor.type)) return null;
   const extracted = extractFromMessage(message, actor);
   if (!extracted.d20.length && !extracted.dmg.length) return null;
+  const ts = Number(message.timestamp) || Date.now();
   return {
     actorId: actor.id,
     name: actor.name,
-    ts: Number(message.timestamp) || Date.now(),
+    ts,
     d20: extracted.d20,
     dmg: extracted.dmg,
+    log: (extracted.log ?? []).map((entry) => ({ ...entry, ts })),
   };
 }
 
@@ -66,27 +68,43 @@ export function resolveActor(message) {
  *
  * @param {ChatMessage} message
  * @param {Actor|null} [actor]
- * @returns {{ d20: number[], dmg: Array<{ amount: number, heal: boolean }> }}
+ * @returns {{ d20: number[], dmg: Array<{ amount: number, heal: boolean }>, log: Array<{ kind: number, value: number, label: string }> }}
  */
 export function extractFromMessage(message, actor = null) {
   const d20 = [];
   const dmg = [];
+  const log = [];
   const attacks = message?.system?.rolls?.attacks;
+  const label = message?.system?.item?.name || message?.flavor || "Roll";
 
   if (Array.isArray(attacks) && attacks.length) {
     const heal = isHealAction(message, actor);
     for (const attack of attacks) {
       if (!attack) continue;
-      collectD20Faces(attack.attack, d20);
-      collectD20Faces(attack.critConfirm, d20);
+      const faces = [];
+      collectD20Faces(attack.attack, faces);
+      collectD20Faces(attack.critConfirm, faces);
+      d20.push(...faces);
+      for (const face of faces) log.push({ kind: 0, value: face, label });
       const amount = sumTotals(attack.damage) + sumTotals(attack.critDamage);
-      if (amount > 0) dmg.push({ amount, heal });
+      if (amount > 0) {
+        dmg.push({ amount, heal });
+        log.push({ kind: heal ? 2 : 1, value: amount, label });
+      }
     }
-    return { d20, dmg };
+    return { d20, dmg, log };
   }
 
-  for (const roll of message?.rolls ?? []) collectD20Faces(roll, d20);
-  return { d20, dmg };
+  for (const roll of message?.rolls ?? []) {
+    const faces = [];
+    collectD20Faces(roll, faces);
+    d20.push(...faces);
+    const formula = roll?.formula || "d20";
+    for (const face of faces) log.push({ kind: 0, value: face, label: formula });
+    const total = Number(roll?.total);
+    if (Number.isFinite(total)) log.push({ kind: 3, value: total, label: formula });
+  }
+  return { d20, dmg, log };
 }
 
 /**
@@ -107,12 +125,20 @@ function isHealAction(message, actor) {
 /**
  * Collect kept natural d20 results from a Roll instance or Roll JSON, walking nested terms.
  * Discarded (kh/kl, rerolled) results are skipped so `2d20kh` counts once.
+ * Take 10, Take 20, and any other fixed die (`options.staticRoll` or `method: "manual"`) are skipped.
  * @param {object|null} roll
  * @param {number[]} out
  */
 export function collectD20Faces(roll, out) {
-  if (!roll) return;
+  if (!roll || isFixedDieRoll(roll)) return;
   walkTerms(roll.terms, out, 0);
+}
+
+/** True when this roll replaced the d20 with a chosen number instead of rolling it. */
+function isFixedDieRoll(roll) {
+  if (Number.isFinite(Number(roll.options?.staticRoll))) return true;
+  const die = Array.isArray(roll.terms) ? roll.terms.find((term) => Number(term?.faces) === 20) : null;
+  return die?.method === "manual";
 }
 
 function walkTerms(terms, out, depth) {
@@ -120,6 +146,7 @@ function walkTerms(terms, out, depth) {
   for (const term of terms) {
     if (!term || typeof term !== "object") continue;
     if (Number(term.faces) === 20 && Array.isArray(term.results)) {
+      if (term.method === "manual") continue;
       for (const result of term.results) {
         if (!result || result.active === false || result.discarded) continue;
         const face = Number(result.result);

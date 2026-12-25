@@ -20,6 +20,10 @@ export function blankShield(overrides = {}) {
     form: null,
     showOnSheet: false,
     tempFirst: false,
+    fastHealing: 0,
+    regeneration: 0,
+    regenBypass: "",
+    regenStopped: false,
     ...overrides,
   };
 }
@@ -54,27 +58,28 @@ export function shieldFlagUpdate(shield) {
   return { [`flags.${MODULE_ID}.energyShield`]: shield };
 }
 
-/** Current and maximum edited from the character sheet. Sphinx extras on the flag are left in place. */
+/**
+ * Current and maximum edited from the character sheet.
+ * `max` is the number shown on the sheet, which already includes Max Shield from items.
+ * Only the stored base is written, so that bonus is not saved and then added again.
+ */
 export async function setShieldPoints(actor, { value, max }) {
-  const current = actor.getFlag?.(MODULE_ID, FLAG) || {};
-  const nextMax = Math.max(0, Math.floor(Number(max) || 0));
-  const nextValue = Math.min(nextMax, Math.max(0, Math.floor(Number(value) || 0)));
-  const next = {
-    ...blankShield(),
-    ...current,
-    enabled: nextMax > 0,
-    max: nextMax,
-    value: nextValue,
-  };
-  if (!isAstralShield(current)) {
-    next.regen = 0;
-    next.bodyRegen = 0;
-    next.dr = 0;
-    next.form = null;
-    next.coreRemoved = false;
-  }
-  await actor.update(shieldFlagUpdate(next));
-  return next;
+  const saved = actor._source?.flags?.[MODULE_ID]?.[FLAG] || {};
+  const prepared = actor.getFlag?.(MODULE_ID, FLAG) || {};
+  const preparedMax = Math.max(0, Math.floor(Number(prepared.max) || 0));
+  const sourceMax = Math.max(0, Math.floor(Number(saved.max) || 0));
+  const bonus = Math.max(0, preparedMax - sourceMax);
+  const requested = Math.max(0, Math.floor(Number(max) || 0));
+  const nextMax = requested === preparedMax ? sourceMax : Math.max(0, requested - bonus);
+  const cap = nextMax + bonus;
+  const nextValue = Math.min(cap, Math.max(0, Math.floor(Number(value) || 0)));
+  const root = `flags.${MODULE_ID}.${FLAG}`;
+  const update = {};
+  if (Math.floor(Number(saved.value) || 0) !== nextValue) update[`${root}.value`] = nextValue;
+  if (sourceMax !== nextMax) update[`${root}.max`] = nextMax;
+  if ((nextMax > 0 || bonus > 0) && saved.enabled !== true) update[`${root}.enabled`] = true;
+  if (Object.keys(update).length) await actor.update(update);
+  return { ...blankShield(), ...saved, max: nextMax, value: nextValue, enabled: nextMax > 0 || bonus > 0 || Boolean(saved.enabled) };
 }
 
 /** Settings-tab switch. Off until turned on; does not erase a pool that is already stored. */

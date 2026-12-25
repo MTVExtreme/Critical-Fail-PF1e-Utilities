@@ -90,13 +90,13 @@ async function clearReseedingSources() {
 async function migrateCompendiums() {
   const done = { ...game.settings.get(MODULE_ID, PACKS) };
   const packs = [...game.packs].filter(isPathfinderPack);
-  const pending = packs.filter((pack) => !done[pack.collection]);
+  const pending = packs.filter((pack) => !isPackDone(pack, done));
   if (!pending.length) return;
   ui.notifications?.info(`Migrating ${pending.length} Pathfinder compendiums. Map tokens are cleared without a new skill list.`);
   for (const pack of pending) {
     try {
       await migratePack(pack);
-      done[pack.collection] = true;
+      done[pack.collection] = packVersion(pack) ?? true;
       await game.settings.set(MODULE_ID, PACKS, done);
       pack.clear();
     } catch (error) {
@@ -105,6 +105,31 @@ async function migrateCompendiums() {
     }
   }
   ui.notifications?.info("Pathfinder compendium migration finished.");
+}
+
+/**
+ * Module packs are recorded with the module version they were migrated at, so a
+ * module update that adds pre-v14 documents (for example monsters synced from the
+ * V13 line) gets its packs scanned again. Already migrated documents are skipped.
+ * System and world packs only need one pass.
+ * @param {CompendiumCollection} pack
+ * @returns {string | null}
+ */
+function packVersion(pack) {
+  if (pack.metadata.packageType !== "module") return null;
+  return game.modules.get(pack.metadata.packageName)?.version ?? null;
+}
+
+/**
+ * @param {CompendiumCollection} pack
+ * @param {Record<string, boolean | string>} done
+ * @returns {boolean}
+ */
+function isPackDone(pack, done) {
+  const recorded = done[pack.collection];
+  if (!recorded) return false;
+  const version = packVersion(pack);
+  return version ? recorded === version : true;
 }
 
 /**

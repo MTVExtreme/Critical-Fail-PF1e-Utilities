@@ -9,7 +9,7 @@ Hooks.once("init", () => {
   console.log(`${MODULE_ID} | Initialized`);
 });
 
-Hooks.once("pf1PostInit", () => {
+Hooks.once("pf1.init", () => {
   for (const feature of Object.values(features)) feature.pf1PostInit?.();
 });
 

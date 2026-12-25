@@ -304,13 +304,13 @@ async function spendCrystalCharges(use) {
 }
 
 export function registerMananiteHooks() {
-  Hooks.on("pf1CreateActionUse", (use) => {
+  Hooks.on("pf1.action.init", (use) => {
     if (!gunData(use.item)) return;
     activeUse = use;
     attachFiringMode(use);
   });
 
-  Hooks.on("pf1PreDamageRoll", (action, rollData, parts) => {
+  Hooks.on("pf1.action.damage.configure", (action, _options, { rollData, parts }) => {
     try {
       applyLoadedCrystal(action, rollData, parts);
     } catch (error) {
@@ -318,7 +318,7 @@ export function registerMananiteHooks() {
     }
   });
 
-  Hooks.on("pf1PreActionUse", (use) => {
+  Hooks.on("pf1.action.configure", (use) => {
     if (use !== activeUse) return;
     releaseAmmo(use);
     activeUse = null;
