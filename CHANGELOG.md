@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [14.1.1] - 2026-12-25
+
+- Fixed "Cannot read properties of null (reading 'acrobatics')" during the Pathfinder 12 migration. Pathfinder 12.1 loses its skill list when its skill settings change; the list is now kept. Actors that failed are migrated again on the next reload.
+- Old formulas such as `@abilities.str.total > 0 ? 4 : 0`, which Pathfinder 12 can no longer read ("Expected ... but \">\" found"), are rewritten as `ifelse(gt(@abilities.str.total, 0), 4, 0)`. This runs once for world actors, items and unlinked tokens, and for every world and module Pathfinder compendium.
+
 ## [14.1.0] - 2026-12-25
 
 - Brings the Foundry V14 line level with the V13 line (0.5.1). For Foundry 14.371 and Pathfinder 1e 12.

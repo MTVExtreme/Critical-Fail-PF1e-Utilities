@@ -1,8 +1,12 @@
 import { MODULE_ID } from "../../constants.mjs";
+import { formulaUpdates } from "./formulas.mjs";
 
 const COMMITTED = "v14DataCommitted";
 const CLEARED = "v14SourcesCleared";
 const PACKS = "v14CompendiumPacks";
+const FORMULAS = "v14FormulasConverted";
+// Bump to scan world and module compendiums again after this module learns a new data fix.
+const PACK_REVISION = "f1";
 const MIGRATION = { pf1: { action: "migration" } };
 const PACK_TYPES = new Set(["Actor", "Item", "Scene", "RollTable", "Macro", "JournalEntry"]);
 
@@ -11,6 +15,7 @@ const PACK_TYPES = new Set(["Actor", "Item", "Scene", "RollTable", "Macro", "Jou
  * Map tokens are not given a new skill list: that copy locks the client.
  */
 export function init() {
+  keepSkillCache();
   let resolve;
   let reject;
   globalThis.__cfV14Migration = new Promise((ok, fail) => {
@@ -24,6 +29,12 @@ export function init() {
     default: false,
   });
   game.settings.register(MODULE_ID, CLEARED, {
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false,
+  });
+  game.settings.register(MODULE_ID, FORMULAS, {
     scope: "world",
     config: false,
     type: Boolean,
@@ -46,8 +57,29 @@ export function init() {
   });
 }
 
+/**
+ * Pathfinder 12.1 empties `pf1.utils.packs.skills` when the `pf1.skills` setting changes and never
+ * refills it, because its generator hands back the first, finished promise. Every actor migrated
+ * after that fails with "Cannot read properties of null (reading 'acrobatics')". Ignore the reset;
+ * the list is rebuilt on the next reload anyway.
+ */
+function keepSkillCache() {
+  const packs = globalThis.pf1?.utils?.packs;
+  if (!packs || Object.getOwnPropertyDescriptor(packs, "skills")?.set) return;
+  let skills = packs.skills;
+  Object.defineProperty(packs, "skills", {
+    get: () => skills,
+    set: (value) => {
+      if (value) skills = value;
+    },
+    enumerable: true,
+    configurable: true,
+  });
+}
+
 async function commitV14Migrations() {
   if (!game.user.isActiveGM) return;
+  await pf1.utils.packs.generateSkillCache();
   if (!game.settings.get(MODULE_ID, COMMITTED)) {
     ui.notifications?.info("Saving Pathfinder v14 migrations for world actors, items, and scenes.");
     const options = { fast: true, legacy: true, noHooks: true, dialog: null };
@@ -57,7 +89,10 @@ async function commitV14Migrations() {
     await game.settings.set(MODULE_ID, COMMITTED, true);
     ui.notifications?.info("Pathfinder v14 migrations for the world directories are saved.");
   }
-  if (!game.settings.get(MODULE_ID, CLEARED)) await clearReseedingSources();
+  // Also retry actors an earlier pass could not finish.
+  const unfinished = game.actors.some((actor) => !foundry.utils.isEmpty(actor.system?._pending));
+  if (!game.settings.get(MODULE_ID, CLEARED) || unfinished) await clearReseedingSources();
+  if (!game.settings.get(MODULE_ID, FORMULAS)) await convertWorldFormulas();
   await migrateCompendiums();
 }
 
@@ -79,6 +114,71 @@ async function clearReseedingSources() {
   }
   await game.settings.set(MODULE_ID, CLEARED, true);
   ui.notifications?.info(`Pathfinder migration warnings were cleared on ${cleared} world actors.`);
+}
+
+/**
+ * Rewrite formulas Pathfinder 12 can no longer read on world actors, their items, world items, and
+ * the items and data that unlinked map tokens changed. See `formulas.mjs`.
+ * @returns {Promise<void>}
+ */
+async function convertWorldFormulas() {
+  let count = 0;
+  const run = async (document) => {
+    try {
+      if (await convertFormulas(document)) count += 1;
+    } catch (error) {
+      console.error(`${MODULE_ID} | v14 formulas`, document?.name, document?.uuid, error);
+    }
+  };
+  for (const actor of game.actors) await run(actor);
+  for (const item of game.items) await run(item);
+  for (const scene of game.scenes) {
+    for (const token of scene.tokens) {
+      if (!token.actorLink && token.delta) await run(token.delta);
+    }
+  }
+  await game.settings.set(MODULE_ID, FORMULAS, true);
+  if (count) ui.notifications?.info(`Old formulas were rewritten for Pathfinder 12 on ${count} world documents.`);
+}
+
+/**
+ * Each top-level field that holds an old formula is saved whole, from the data Pathfinder has in
+ * memory. A document the database still holds in Pathfinder 11 form (changes as a list) would lose
+ * its other entries if only `changes.<id>.formula` were written.
+ * @param {object | undefined} system - Source system data.
+ * @returns {Record<string, unknown> | null}
+ */
+function formulaReplacements(system) {
+  const updates = formulaUpdates(system, "system");
+  const paths = Object.keys(updates);
+  if (!paths.length) return null;
+  const copy = { system: foundry.utils.deepClone(system) };
+  for (const path of paths) foundry.utils.setProperty(copy, path, updates[path]);
+  const fields = new Set(paths.map((path) => path.split(".")[1]));
+  return Object.fromEntries([...fields].map((key) => [`system.${key}`, new foundry.data.operators.ForcedReplacement(copy.system[key])]));
+}
+
+/**
+ * @param {foundry.abstract.Document} document - An actor, an item, or an unlinked token's actor delta.
+ * @returns {Promise<boolean>} Whether anything was rewritten.
+ */
+async function convertFormulas(document) {
+  let changed = false;
+  const own = formulaReplacements(document._source?.system);
+  if (own) {
+    await document.update(own, writeOptions(document));
+    changed = true;
+  }
+  const items = [];
+  for (const item of document._source?.items ?? []) {
+    const updates = formulaReplacements(item.system);
+    if (updates) items.push({ _id: item._id, ...updates });
+  }
+  if (items.length) {
+    await document.updateEmbeddedDocuments("Item", items, writeOptions(document));
+    changed = true;
+  }
+  return changed;
 }
 
 /**
@@ -116,8 +216,11 @@ async function migrateCompendiums() {
  * @returns {string | null}
  */
 function packVersion(pack) {
-  if (pack.metadata.packageType !== "module") return null;
-  return game.modules.get(pack.metadata.packageName)?.version ?? null;
+  // The system's own compendiums ship in current form and only need the one pass.
+  if (pack.metadata.packageType === "system") return null;
+  if (pack.metadata.packageType !== "module") return PACK_REVISION;
+  const version = game.modules.get(pack.metadata.packageName)?.version;
+  return version ? `${version}+${PACK_REVISION}` : PACK_REVISION;
 }
 
 /**
@@ -179,6 +282,7 @@ async function migrateActorPack(pack) {
     if (!actor) continue;
     try {
       await clearActor(actor, { allowPack: true });
+      await convertFormulas(actor);
     } catch (error) {
       console.error(`${MODULE_ID} | v14 compendium actor`, actor.name, actor.uuid, error);
     }
@@ -290,6 +394,11 @@ async function migrateItemPack(pack) {
       } catch (error) {
         console.error(`${MODULE_ID} | v14 compendium item`, item?.name, item?.uuid, error);
       }
+    }
+    try {
+      if (item) await convertFormulas(item);
+    } catch (error) {
+      console.error(`${MODULE_ID} | v14 compendium formulas`, item?.name, item?.uuid, error);
     }
     if (count % 10 === 0) {
       pack.clear();
