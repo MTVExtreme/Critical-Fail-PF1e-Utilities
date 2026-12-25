@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [14.1.2] - 2026-12-25
+
+- Formulas that use Pathfinder 11 skill names, such as `@skills.per.rank` or `@skills.kar.rank`, are rewritten to the Pathfinder 12 names (`@skills.perception.rank`, `@skills.knowledge.subSkills.arcana.rank`). This removes the "Skill ID is deprecated" console errors, and knowledge skills work in formulas again. World documents and compendiums are scanned once more for this.
+
 ## [14.1.1] - 2026-12-25
 
 - Fixed "Cannot read properties of null (reading 'acrobatics')" during the Pathfinder 12 migration. Pathfinder 12.1 loses its skill list when its skill settings change; the list is now kept. Actors that failed are migrated again on the next reload.

@@ -39,4 +39,12 @@ assert.deepEqual(formulaUpdates(system, "system"), {
 });
 assert.equal(system.actions.x.damage.parts[0].formula, "@cl >= 5 ? 2 : 1", "input is not changed in place");
 assert.deepEqual(formulaUpdates({ changes: { a: { formula: "3" } } }, "system"), {});
+// Old skill ids in formulas, with the mapping Pathfinder supplies in the game.
+const ids = { per: "perception", "crf.subSkills.crf1": "craft.subSkills.crf1", kar: "knowledge.subSkills.arcana" };
+const skillId = (id) => ids[id] ?? id;
+assert.equal(convertFormula("@skills.per.rank >= 10 ? 4 : 2", skillId), "ifelse(gte(@skills.perception.rank, 10), 4, 2)");
+assert.equal(convertFormula("@skills.crf.subSkills.crf1.rank + @skills.kar.rank", skillId), "@skills.craft.subSkills.crf1.rank + @skills.knowledge.subSkills.arcana.rank");
+assert.equal(convertFormula("@skills.perception.rank", skillId), "@skills.perception.rank");
+assert.equal(convertFormula("@skills.per.rank", () => { throw new Error("no id"); }), "@skills.per.rank");
+assert.deepEqual(formulaUpdates({ changes: { a: { formula: "@skills.per.rank" } } }, "system", {}, skillId), { "system.changes.a.formula": "@skills.perception.rank" });
 console.log("formulas ok");

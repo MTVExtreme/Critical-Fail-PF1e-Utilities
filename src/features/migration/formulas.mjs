@@ -12,10 +12,22 @@ const DICE = /^\d*d\d+(?:[a-z]+(?:(?:[<>]=?|=)?\d+)?)+/i;
 
 /**
  * @param {string} formula
+ * @param {(oldId: string) => string} [skillId] - Maps a Pathfinder 11 skill id (`per`, `crf.subSkills.crf1`)
+ *   to its Pathfinder 12 path. Pathfinder's own migration only looks for `@skill.` and misses `@skills.`.
  * @returns {string} The formula in Pathfinder 12 form, or the input when nothing needs to change.
  */
-export function convertFormula(formula) {
-  if (typeof formula !== "string" || !/[?<>]|[=!]=|&&|\|\|/.test(formula)) return formula;
+export function convertFormula(formula, skillId) {
+  if (typeof formula !== "string") return formula;
+  if (skillId && formula.includes("@skills.")) {
+    formula = formula.replace(/@skills\.([A-Za-z0-9]+(?:\.subSkills\.[A-Za-z0-9]+)?)(?=\.)/g, (match, id) => {
+      try {
+        return `@skills.${skillId(id) || id}`;
+      } catch {
+        return match;
+      }
+    });
+  }
+  if (!/[?<>]|[=!]=|&&|\|\|/.test(formula)) return formula;
   // Script formulas (`if (...) { result.value = ... }`) and anything with markup are not roll formulas.
   if (/[{};]|result\.|<\/?[a-z]/i.test(formula)) return formula;
   try {
@@ -120,41 +132,42 @@ class Parser {
  * @param {object} data - Source data, for example `item._source.system`.
  * @param {string} path - Where `data` sits in the document, for example `"system"`.
  * @param {Record<string, unknown>} [out]
+ * @param {(oldId: string) => string} [skillId] - See `convertFormula`.
  * @returns {Record<string, unknown>}
  */
-export function formulaUpdates(data, path, out = {}) {
+export function formulaUpdates(data, path, out = {}, skillId = undefined) {
   for (const [key, value] of Object.entries(data ?? {})) {
     const here = `${path}.${key}`;
     if (typeof value === "string") {
       if (!/formula/i.test(key)) continue;
-      const next = convertFormula(value);
+      const next = convertFormula(value, skillId);
       if (next !== value) out[here] = next;
     } else if (Array.isArray(value)) {
-      const next = convertArray(value, key);
+      const next = convertArray(value, key, skillId);
       if (next) out[here] = next;
     } else if (value && typeof value === "object") {
-      formulaUpdates(value, here, out);
+      formulaUpdates(value, here, out, skillId);
     }
   }
   return out;
 }
 
-function convertArray(list, key) {
+function convertArray(list, key, skillId) {
   let changed = false;
   const next = list.map((entry) => {
     if (typeof entry === "string") {
       if (!/formula/i.test(key)) return entry;
-      const converted = convertFormula(entry);
+      const converted = convertFormula(entry, skillId);
       if (converted !== entry) changed = true;
       return converted;
     }
     if (Array.isArray(entry)) {
-      const converted = convertArray(entry, key);
+      const converted = convertArray(entry, key, skillId);
       if (converted) changed = true;
       return converted ?? entry;
     }
     if (entry && typeof entry === "object") {
-      const updates = formulaUpdates(entry, "x");
+      const updates = formulaUpdates(entry, "x", {}, skillId);
       if (!Object.keys(updates).length) return entry;
       changed = true;
       const copy = structuredClone(entry);

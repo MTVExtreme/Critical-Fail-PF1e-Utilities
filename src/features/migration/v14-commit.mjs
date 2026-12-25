@@ -4,9 +4,9 @@ import { formulaUpdates } from "./formulas.mjs";
 const COMMITTED = "v14DataCommitted";
 const CLEARED = "v14SourcesCleared";
 const PACKS = "v14CompendiumPacks";
-const FORMULAS = "v14FormulasConverted";
+const FORMULAS = "v14FormulasConverted2";
 // Bump to scan world and module compendiums again after this module learns a new data fix.
-const PACK_REVISION = "f1";
+const PACK_REVISION = "f2";
 const MIGRATION = { pf1: { action: "migration" } };
 const PACK_TYPES = new Set(["Actor", "Item", "Scene", "RollTable", "Macro", "JournalEntry"]);
 
@@ -149,7 +149,7 @@ async function convertWorldFormulas() {
  * @returns {Record<string, unknown> | null}
  */
 function formulaReplacements(system) {
-  const updates = formulaUpdates(system, "system");
+  const updates = formulaUpdates(system, "system", {}, (id) => pf1.utils.compat.getSkillId(id, { warn: false, path: true }));
   const paths = Object.keys(updates);
   if (!paths.length) return null;
   const copy = { system: foundry.utils.deepClone(system) };
