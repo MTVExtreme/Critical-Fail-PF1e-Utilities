@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [14.1.5] - 2026-12-25
+
+- A compendium whose actors could not all be migrated is no longer recorded as finished. It is tried again on the next load, a warning names how many actors are left, and the console names each one.
+
 ## [14.1.4] - 2026-12-25
 
 - Fixed every skill and spellbook being created twice ("identifier used multiple times" on the sheet): this module ran its migration at the same time as Pathfinder's own. It now waits for Pathfinder to finish. Worlds already affected must be restored from a backup and migrated again.

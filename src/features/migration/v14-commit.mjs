@@ -6,7 +6,7 @@ const CLEARED = "v14SourcesCleared";
 const PACKS = "v14CompendiumPacks";
 const FORMULAS = "v14FormulasConverted2";
 // Bump to scan world and module compendiums again after this module learns a new data fix.
-const PACK_REVISION = "f2";
+const PACK_REVISION = "f3";
 const MIGRATION = { pf1: { action: "migration" } };
 const PACK_TYPES = new Set(["Actor", "Item", "Scene", "RollTable", "Macro", "JournalEntry"]);
 
@@ -215,7 +215,12 @@ async function migrateCompendiums() {
   ui.notifications?.info(`Migrating ${pending.length} Pathfinder compendiums. Map tokens are cleared without a new skill list.`);
   for (const pack of pending) {
     try {
-      await migratePack(pack);
+      const stuck = await migratePack(pack);
+      // Left unrecorded, the pack is tried again on the next load.
+      if (stuck) {
+        ui.notifications?.warn(`${stuck} actors in ${pack.collection} could not be migrated and keep their old data. See the console.`);
+        continue;
+      }
       done[pack.collection] = packVersion(pack) ?? true;
       await game.settings.set(MODULE_ID, PACKS, done);
       pack.clear();
@@ -282,7 +287,7 @@ async function migratePack(pack) {
   if (wasLocked) await pack.configure({ locked: false });
   try {
     ui.notifications?.info(`Migrating ${pack.metadata.label} (${pack.index.size}).`);
-    if (pack.metadata.type === "Actor") await migrateActorPack(pack);
+    if (pack.metadata.type === "Actor") return await migrateActorPack(pack);
     else if (pack.metadata.type === "Scene") await migrateScenePack(pack);
     else if (pack.metadata.type === "Item") await migrateItemPack(pack);
   } finally {
@@ -297,6 +302,7 @@ async function migratePack(pack) {
  */
 async function migrateActorPack(pack) {
   let count = 0;
+  let stuck = 0;
   for (const id of pack.index.keys()) {
     const actor = await pack.getDocument(id);
     if (!actor) continue;
@@ -306,12 +312,17 @@ async function migrateActorPack(pack) {
     } catch (error) {
       console.error(`${MODULE_ID} | v14 compendium actor`, actor.name, actor.uuid, error);
     }
+    if (!foundry.utils.isEmpty(actor.system?._pending)) {
+      stuck += 1;
+      console.error(`${MODULE_ID} | v14 compendium actor not migrated`, actor.name, actor.uuid);
+    }
     count += 1;
     if (count % 10 === 0) {
       pack.clear();
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
   }
+  return stuck;
 }
 
 /**
