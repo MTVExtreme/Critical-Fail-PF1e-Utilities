@@ -164,7 +164,9 @@ function formulaReplacements(system) {
  */
 async function convertFormulas(document) {
   let changed = false;
-  const own = formulaReplacements(document._source?.system);
+  // An actor that is still pending keeps its old data only in the database; a whole-field write would drop it.
+  const pending = !foundry.utils.isEmpty(document.system?._pending);
+  const own = pending ? null : formulaReplacements(document._source?.system);
   if (own) {
     await document.update(own, writeOptions(document));
     changed = true;
@@ -330,7 +332,7 @@ async function clearActor(actor, { allowPack = false, allowToken = false, extrac
   if (foundry.utils.isEmpty(actor.system?._pending)) return false;
 
   const pending = actor.system._pending;
-  const needsSkills = extract && Boolean(pending.skills) && actor.itemTypes.skill.length === 0;
+  const needsSkills = extract && !foundry.utils.isEmpty(pending.skills) && actor.itemTypes.skill.length === 0;
   const needsExtract = extract && Boolean(pending.spells || pending.movement || pending.extranousDetails || pending.extranousAttributes);
   let extracted = !needsExtract;
   if (needsSkills) {
@@ -341,6 +343,9 @@ async function clearActor(actor, { allowPack = false, allowToken = false, extrac
       console.error(`${MODULE_ID} | v14 skills`, actor.name, actor.uuid, error);
     }
   }
+  // The writes below remove the last copy of the old skills, spellbooks and speeds. Leave the actor
+  // pending (it is tried again on the next load) unless Pathfinder saved the items that replace them.
+  if (needsSkills && actor.itemTypes.skill.length === 0) return false;
   if (needsExtract && actor._source?.system) {
     try {
       const staged = foundry.utils.deepClone(actor._source.system);
@@ -354,6 +359,7 @@ async function clearActor(actor, { allowPack = false, allowToken = false, extrac
     }
   }
 
+  if (!extracted) return false;
   const current = actor._source?.system;
   if (!current) return false;
   const system = foundry.utils.deepClone(current);

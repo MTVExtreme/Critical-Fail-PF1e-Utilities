@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [14.1.3] - 2026-12-25
+
+- Fixed data loss in the Pathfinder 12 migration: when Pathfinder could not create the skill, spellbook or movement items for an actor, the old data was still removed, leaving the actor with no skills. The old data is now only removed after the new items are saved; an actor that fails stays pending and is tried again on the next load. Actors already affected must be restored from a backup.
+
 ## [14.1.2] - 2026-12-25
 
 - Formulas that use Pathfinder 11 skill names, such as `@skills.per.rank` or `@skills.kar.rank`, are rewritten to the Pathfinder 12 names (`@skills.perception.rank`, `@skills.knowledge.subSkills.arcana.rank`). This removes the "Skill ID is deprecated" console errors, and knowledge skills work in formulas again. World documents and compendiums are scanned once more for this.
