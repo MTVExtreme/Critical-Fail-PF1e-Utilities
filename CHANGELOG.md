@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [14.1.4] - 2026-12-25
+
+- Fixed every skill and spellbook being created twice ("identifier used multiple times" on the sheet): this module ran its migration at the same time as Pathfinder's own. It now waits for Pathfinder to finish. Worlds already affected must be restored from a backup and migrated again.
+
 ## [14.1.3] - 2026-12-25
 
 - Fixed data loss in the Pathfinder 12 migration: when Pathfinder could not create the skill, spellbook or movement items for an actor, the old data was still removed, leaving the actor with no skills. The old data is now only removed after the new items are saved; an actor that fails stays pending and is tried again on the next load. Actors already affected must be restored from a backup.

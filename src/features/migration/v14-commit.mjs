@@ -79,6 +79,7 @@ function keepSkillCache() {
 
 async function commitV14Migrations() {
   if (!game.user.isActiveGM) return;
+  await pathfinderMigration();
   await pf1.utils.packs.generateSkillCache();
   if (!game.settings.get(MODULE_ID, COMMITTED)) {
     ui.notifications?.info("Saving Pathfinder v14 migrations for world actors, items, and scenes.");
@@ -94,6 +95,23 @@ async function commitV14Migrations() {
   if (!game.settings.get(MODULE_ID, CLEARED) || unfinished) await clearReseedingSources();
   if (!game.settings.get(MODULE_ID, FORMULAS)) await convertWorldFormulas();
   await migrateCompendiums();
+}
+
+/**
+ * Pathfinder starts its own world migration at ready and does not wait for it. Running ours beside it
+ * creates every skill and spellbook item twice, so wait for its "finished" hook.
+ * shortcut: waits for the whole session if Pathfinder's migration stops with an error; reload to try again.
+ * @returns {Promise<void>}
+ */
+function pathfinderMigration() {
+  if (!pf1.migrations.check().need) return Promise.resolve();
+  return new Promise((resolve) => {
+    const id = Hooks.on("pf1.migration.finished", ({ scope } = {}) => {
+      if (scope !== "world") return;
+      Hooks.off("pf1.migration.finished", id);
+      resolve();
+    });
+  });
 }
 
 /**
