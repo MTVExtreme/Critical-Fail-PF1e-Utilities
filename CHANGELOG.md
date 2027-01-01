@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [14.1.6] - 2027-01-01
+
+- Fixed the compendium migration starting again on every GM login. Since 14.1.5 a compendium with an actor that could not be migrated was never recorded as finished, so the whole compendium was loaded and tried again each time. Each compendium is now tried once; actors that fail are named in the console and keep their old data, which Pathfinder still converts when they are opened.
+
 ## [14.1.5] - 2026-12-25
 
 - A compendium whose actors could not all be migrated is no longer recorded as finished. It is tried again on the next load, a warning names how many actors are left, and the console names each one.

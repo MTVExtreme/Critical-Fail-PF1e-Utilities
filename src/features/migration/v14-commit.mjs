@@ -216,18 +216,18 @@ async function migrateCompendiums() {
   for (const pack of pending) {
     try {
       const stuck = await migratePack(pack);
-      // Left unrecorded, the pack is tried again on the next load.
       if (stuck) {
         ui.notifications?.warn(`${stuck} actors in ${pack.collection} could not be migrated and keep their old data. See the console.`);
-        continue;
       }
-      done[pack.collection] = packVersion(pack) ?? true;
-      await game.settings.set(MODULE_ID, PACKS, done);
-      pack.clear();
     } catch (error) {
       console.error(`${MODULE_ID} | v14 compendium`, pack.collection, error);
-      ui.notifications?.warn(`Pathfinder compendium ${pack.collection} was not finished. It will try again on the next reload.`);
+      ui.notifications?.warn(`Pathfinder compendium ${pack.collection} was not finished. See the console.`);
     }
+    // One try per pack and revision. A pack left unrecorded was loaded whole on every GM login, and what
+    // failed once fails the same way again. Pathfinder still converts such documents when they are opened.
+    done[pack.collection] = packVersion(pack) ?? true;
+    await game.settings.set(MODULE_ID, PACKS, done);
+    pack.clear();
   }
   ui.notifications?.info("Pathfinder compendium migration finished.");
 }
